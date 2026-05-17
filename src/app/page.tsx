@@ -13,8 +13,10 @@ import {
   Target,
 } from "lucide-react";
 
+import { ChatView } from "@/features/session/chat-view";
 import { HomeComposer } from "@/features/session/home-composer";
 import { getCurrentAppUser } from "@/server/auth/current-app-user";
+import { getSessionWorkspace } from "@/server/sessions/queries";
 
 const navItems = [
   { icon: PenLine, label: "New practice" },
@@ -25,9 +27,15 @@ const navItems = [
   { icon: LayoutDashboard, label: "Dashboard" },
 ];
 
-export default async function Home() {
-  const appUser = await getCurrentAppUser();
+type HomePageProps = {
+  searchParams: Promise<{ session?: string }>;
+};
+
+export default async function Home({ searchParams }: HomePageProps) {
+  const [appUser, params] = await Promise.all([getCurrentAppUser(), searchParams]);
   const initials = getUserInitials(appUser.display_name, appUser.email);
+  const sessionId = params.session?.trim() || null;
+  const workspace = sessionId ? await loadWorkspaceSafely(sessionId) : null;
 
   return (
     <main className="min-h-screen bg-[#161616] text-[#f4f0ea]">
@@ -77,9 +85,15 @@ export default async function Home() {
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="hidden rounded-full border border-white/10 px-4 py-2 text-sm text-[#aaa49b] sm:block">
-                Session workspace
-              </div>
+              {workspace ? (
+                <div className="hidden max-w-[260px] truncate rounded-full border border-white/10 px-4 py-2 text-sm text-[#aaa49b] sm:block">
+                  {workspace.session.title}
+                </div>
+              ) : (
+                <div className="hidden rounded-full border border-white/10 px-4 py-2 text-sm text-[#aaa49b] sm:block">
+                  Session workspace
+                </div>
+              )}
               <form action="/auth/sign-out" method="post">
                 <button
                   type="submit"
@@ -98,25 +112,42 @@ export default async function Home() {
             </div>
           </header>
 
-          <div className="flex flex-1 items-center justify-center px-6 pb-16 pt-8">
-            <section className="w-full max-w-6xl">
-              <div className="mb-12 text-center">
-                <div className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-white/8 bg-white/[0.04] px-4 py-2 text-sm text-[#aaa49b]">
-                  <Sparkles className="size-4 text-[#e7d6a9]" />
-                  Context-first language practice
+          {workspace ? (
+            <ChatView
+              sessionId={workspace.session.id}
+              initialMessages={workspace.messages}
+              sessionStatus={workspace.session.status}
+              sources={workspace.sources}
+            />
+          ) : (
+            <div className="flex flex-1 items-center justify-center px-6 pb-16 pt-8">
+              <section className="w-full max-w-6xl">
+                <div className="mb-12 text-center">
+                  <div className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-white/8 bg-white/[0.04] px-4 py-2 text-sm text-[#aaa49b]">
+                    <Sparkles className="size-4 text-[#e7d6a9]" />
+                    Context-first language practice
+                  </div>
+                  <h1 className="text-5xl font-semibold leading-tight tracking-normal text-[#eee9df] md:text-6xl">
+                    What do you want to practice?
+                  </h1>
                 </div>
-                <h1 className="text-5xl font-semibold leading-tight tracking-normal text-[#eee9df] md:text-6xl">
-                  What do you want to practice?
-                </h1>
-              </div>
 
-              <HomeComposer />
-            </section>
-          </div>
+                <HomeComposer />
+              </section>
+            </div>
+          )}
         </section>
       </div>
     </main>
   );
+}
+
+async function loadWorkspaceSafely(sessionId: string) {
+  try {
+    return await getSessionWorkspace(sessionId);
+  } catch {
+    return null;
+  }
 }
 
 function getUserInitials(displayName: string, email: string) {

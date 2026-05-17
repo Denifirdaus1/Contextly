@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useFormStatus } from "react-dom";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowUp,
   BookOpen,
   FileImage,
   FileText,
   History,
+  LoaderCircle,
   Upload,
   X,
 } from "lucide-react";
@@ -27,11 +28,14 @@ type SelectedFile = {
 };
 
 export function HomeComposer() {
+  const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const filesRef = useRef<SelectedFile[]>([]);
   const [files, setFiles] = useState<SelectedFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, startTransition] = useTransition();
 
   useEffect(() => {
     const input = inputRef.current;
@@ -141,9 +145,32 @@ export function HomeComposer() {
     });
   }
 
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (isSubmitting) {
+      return;
+    }
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    setSubmitError(null);
+
+    startTransition(async () => {
+      const result = await createLearningSessionAction(formData);
+
+      if (!result.ok) {
+        setSubmitError(result.error);
+        return;
+      }
+
+      router.replace(`/?session=${result.sessionId}`, { scroll: false });
+    });
+  }
+
   return (
     <form
-      action={createLearningSessionAction}
+      onSubmit={handleSubmit}
       encType="multipart/form-data"
       className="mx-auto max-w-5xl"
       onDragEnter={(event) => {
@@ -203,6 +230,7 @@ export function HomeComposer() {
         />
 
         {fileError ? <p className="mt-3 text-sm text-[#f0b6a8]">{fileError}</p> : null}
+        {submitError ? <p className="mt-3 text-sm text-[#f0b6a8]">{submitError}</p> : null}
 
         <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t border-white/8 pt-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -300,30 +328,24 @@ export function HomeComposer() {
             </label>
           </div>
 
-          <SubmitButton hasFiles={files.length > 0} />
+          <div className="flex items-center gap-3">
+            {isSubmitting ? (
+              <span className="text-sm text-[#aaa49b]">
+                {files.length > 0 ? "Uploading sources..." : "Starting session..."}
+              </span>
+            ) : null}
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              aria-label="Start practice session"
+              className="grid size-12 cursor-pointer place-items-center rounded-full bg-[#d9d0c4] text-[#1b1b1b] transition hover:bg-white focus:outline-none focus:ring-2 focus:ring-[#8b8176] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isSubmitting ? <LoaderCircle className="size-5 animate-spin" /> : <ArrowUp className="size-5" />}
+            </button>
+          </div>
         </div>
       </div>
     </form>
-  );
-}
-
-function SubmitButton({ hasFiles }: { hasFiles: boolean }) {
-  const { pending } = useFormStatus();
-
-  return (
-    <div className="flex items-center gap-3">
-      {pending ? (
-        <span className="text-sm text-[#aaa49b]">{hasFiles ? "Uploading and analyzing..." : "Starting session..."}</span>
-      ) : null}
-      <button
-        type="submit"
-        disabled={pending}
-        aria-label="Start practice session"
-        className="grid size-12 cursor-pointer place-items-center rounded-full bg-[#d9d0c4] text-[#1b1b1b] transition hover:bg-white focus:outline-none focus:ring-2 focus:ring-[#8b8176] disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        <ArrowUp className="size-5" />
-      </button>
-    </div>
   );
 }
 

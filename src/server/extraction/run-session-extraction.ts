@@ -237,7 +237,7 @@ async function analyzeSessionContext(
     messages,
     providerOptions: {
       openai: {
-        reasoningEffort: "low",
+        reasoningEffort: "medium",
         textVerbosity: "medium",
       },
     },

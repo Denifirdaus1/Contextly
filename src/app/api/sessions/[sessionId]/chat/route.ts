@@ -105,8 +105,8 @@ export async function POST(req: Request, context: RouteContext) {
       messages: await convertToModelMessages(messages),
       providerOptions: {
         openai: {
-          reasoningEffort: "minimal",
-          textVerbosity: "low",
+          reasoningEffort: "medium",
+          textVerbosity: "medium",
         },
       },
       stopWhen: stepCountIs(4),
@@ -156,7 +156,7 @@ export async function POST(req: Request, context: RouteContext) {
           metadata: {
             source: "session_chat",
             model: process.env.CONTEXTLY_SESSION_AGENT_MODEL || "gpt-5.5",
-            reasoning_effort: "minimal",
+            reasoning_effort: "medium",
           },
         });
 

@@ -1,7 +1,6 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { redirect } from "next/navigation";
 
 import {
   CONTEXTLY_SOURCE_BUCKET,
@@ -17,9 +16,20 @@ import { getCurrentAppUser } from "@/server/contextly-test-user/get-current-app-
 import { logAppError } from "@/server/logging/error-log";
 import { getSupabaseAdmin } from "@/server/supabase/admin";
 
-export async function createLearningSessionAction(formData: FormData) {
-  const sessionId = await createLearningSession(formData);
-  redirect(`/sessions/${sessionId}/chat`);
+export type CreateLearningSessionResult =
+  | { ok: true; sessionId: string }
+  | { ok: false; error: string };
+
+export async function createLearningSessionAction(formData: FormData): Promise<CreateLearningSessionResult> {
+  try {
+    const sessionId = await createLearningSession(formData);
+    return { ok: true, sessionId };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Failed to create learning session.",
+    };
+  }
 }
 
 async function createLearningSession(formData: FormData) {

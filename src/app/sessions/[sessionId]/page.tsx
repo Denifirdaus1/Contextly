@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { AlertTriangle, ArrowLeft, BookOpenText, Gauge, Layers3, ListChecks, MessageSquare } from "lucide-react";
 
 import { DashboardExtractionRunner } from "@/features/extraction/dashboard-extraction-runner";
-import { AiSidepanelChat } from "@/features/session/ai-sidepanel-chat";
+import { DashboardSkeleton } from "@/features/extraction/dashboard-skeleton";
+import { ChatSidebar } from "@/features/session/chat-sidebar";
 import { getSessionWorkspace } from "@/server/sessions/queries";
 
 type SessionPageProps = {
@@ -34,6 +35,7 @@ export default async function SessionPage({ params }: SessionPageProps) {
 
   const { workspace } = result;
   const latestJob = workspace.jobs[0];
+  const status = workspace.session.status;
 
   return (
     <main className="min-h-screen bg-[#f7f7f4] text-[#1c1d1a]">
@@ -46,27 +48,29 @@ export default async function SessionPage({ params }: SessionPageProps) {
             </Link>
             <h1 className="text-3xl font-semibold">{workspace.session.title}</h1>
             <p className="mt-2 text-sm text-[#62665f]">
-              {workspace.session.status} - {workspace.session.target_language ?? "Language pending"}
+              {workspace.session.target_language ?? "Language pending"}
             </p>
           </div>
         </header>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(320px,3fr)]">
           <section className="grid gap-4">
-            {workspace.session.status === "extracting" ? (
-              <DashboardExtractionRunner sessionId={workspace.session.id} />
-            ) : workspace.session.status === "brainstorming" ? (
-              <BrainstormingPlaceholder sessionId={workspace.session.id} latestJobStatus={latestJob?.status ?? null} />
+            {status === "extracting" ? (
+              <>
+                <DashboardSkeleton />
+                <DashboardExtractionRunner sessionId={workspace.session.id} />
+              </>
+            ) : status === "brainstorming" ? (
+              <BrainstormingPlaceholder sessionId={workspace.session.id} />
             ) : (
               <DashboardContent workspace={workspace} latestJob={latestJob} />
             )}
           </section>
 
           <aside className="rounded-lg border border-[#d8d8d0] bg-white p-5 shadow-sm lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-hidden">
-            <AiSidepanelChat
+            <ChatSidebar
               sessionId={workspace.session.id}
               initialMessages={workspace.messages}
-              sessionStatus={workspace.session.status}
             />
           </aside>
         </div>
@@ -142,18 +146,11 @@ function DashboardContent({ workspace, latestJob }: { workspace: Workspace; late
         <Metric title="Weaknesses" value={workspace.weaknesses.length} icon={<AlertTriangle className="size-5" />} />
       </div>
 
-      <div className="rounded-lg border border-[#d8d8d0] bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-semibold">AI context analysis</h2>
-        <p className="mt-2 text-sm leading-6 text-[#62665f]">
-          Contextly has generated the dashboard from your saved sources and brainstorming thread.
-        </p>
-        {latestJob ? (
-          <p className="mt-2 text-sm text-[#53685c]">
-            Latest analysis: {latestJob.status}
-            {latestJob.error_message ? ` - ${latestJob.error_message}` : ""}
-          </p>
-        ) : null}
-      </div>
+      {latestJob?.status === "failed" && latestJob.error_message ? (
+        <div className="rounded-lg border border-[#f3c2c2] bg-[#fdf2f2] p-4 text-sm leading-6 text-[#9b2c2c]">
+          {latestJob.error_message}
+        </div>
+      ) : null}
 
       <div className="rounded-lg border border-[#d8d8d0] bg-white p-5 shadow-sm">
         <h2 className="mb-3 text-lg font-semibold">Initial context</h2>
@@ -213,7 +210,7 @@ function DashboardContent({ workspace, latestJob }: { workspace: Workspace; late
   );
 }
 
-function BrainstormingPlaceholder({ sessionId, latestJobStatus }: { sessionId: string; latestJobStatus: string | null }) {
+function BrainstormingPlaceholder({ sessionId }: { sessionId: string }) {
   return (
     <section className="rounded-lg border border-[#d8d8d0] bg-white p-6 shadow-sm">
       <div className="mb-4 text-[#53685c]">
@@ -221,12 +218,11 @@ function BrainstormingPlaceholder({ sessionId, latestJobStatus }: { sessionId: s
       </div>
       <h2 className="text-xl font-semibold">Brainstorming is still active</h2>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-[#62665f]">
-        The dashboard has not been generated yet. Continue the chat until the learning direction feels right, then use
-        Continue to dashboard from the chat response.
+        Continue the chat until the learning direction feels right, then press Continue to dashboard from the
+        floating button at the bottom of the chat.
       </p>
-      {latestJobStatus ? <p className="mt-3 text-sm text-[#53685c]">Latest job: {latestJobStatus}</p> : null}
       <Link
-        href={`/sessions/${sessionId}/chat`}
+        href={`/?session=${encodeURIComponent(sessionId)}`}
         className="mt-5 inline-flex h-11 items-center rounded-md bg-[#2f4f43] px-4 text-sm font-semibold text-white transition hover:bg-[#243d34]"
       >
         Back to chat
